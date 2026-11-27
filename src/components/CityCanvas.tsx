@@ -291,17 +291,6 @@ function ServerRack({ position, active = false }: { position: [number, number, n
 function ClientEquipmentZone({ site, stage, focusClient }: { site: ClientSite; stage: number; focusClient: ClientId }) {
   const isFocused = site.id === focusClient
   const position: [number, number, number] = [site.pad[0], 0.04, site.pad[2]]
-  const labelZ = site.pad[2] > 0 ? site.pad[2] + 1.45 : site.pad[2] - 1.45
-  const activityLabels = [
-    'LOCAL DATA · PRIVATE',
-    'LOCAL TRAINING',
-    'PARAMETER UPDATE',
-    'CKKS · TENSEAL ENCRYPTION',
-    'ENCRYPTED UPDATE SENT',
-    'GLOBAL MODEL RECEIVED',
-    'LOCAL INTRUSION DETECTION',
-    'ROUND METRICS',
-  ]
   return (
     <group>
       <mesh receiveShadow position={position}>
@@ -316,11 +305,6 @@ function ClientEquipmentZone({ site, stage, focusClient }: { site: ClientSite; s
         showLabel={isFocused}
       />
       <EncryptionDevice position={site.ckks} active={stage === 3} showLabel={isFocused && stage === 3} />
-      {isFocused && stage !== 3 && (
-        <Text position={[site.pad[0], 2.25, labelZ]} fontSize={0.28} color="#59665f" anchorX="center" anchorY="middle">
-          {activityLabels[stage]}
-        </Text>
-      )}
     </group>
   )
 }
@@ -362,7 +346,6 @@ function Hospital({ stage, selected, onSelect, focusClient, showLabel }: { stage
       </SelectableGroup>
       <ClientEquipmentZone site={CLIENTS[0]} stage={stage} focusClient={focusClient} />
       {showLabel && <Label position={[0, 4.1, 0]}>HOSPITAL CLIENT</Label>}
-      {showLabel && stage === 6 && <Label position={[0, 5, 0]}>LOCAL INFERENCE · BENIGN / MALICIOUS</Label>}
     </group>
   )
 }
@@ -517,7 +500,7 @@ function EncryptionDevice({ position, active, showLabel }: { position: [number, 
   )
 }
 
-function Bank({ stage, selected, onSelect }: { stage: number; selected: FacilityId | null; onSelect: (id: FacilityId) => void }) {
+function Bank({ stage, selected, onSelect, focusClient, showLabel }: { stage: number; selected: FacilityId | null; onSelect: (id: FacilityId) => void; focusClient: ClientId; showLabel: boolean }) {
   return (
     <group position={CLIENT_POSITIONS.bank.toArray() as [number, number, number]}>
       <SelectableGroup active={selected === 'bank'} onClick={() => onSelect('bank')}>
@@ -544,14 +527,13 @@ function Bank({ stage, selected, onSelect }: { stage: number; selected: Facility
           <meshStandardMaterial color="#536563" metalness={0.22} roughness={0.42} />
         </mesh>
       </SelectableGroup>
-      <ClientEquipmentZone site={CLIENTS[1]} stage={stage} />
-      <Label position={[0, 4.25, 0]}>BANK CLIENT</Label>
-      {stage === 6 && <Label position={[0, 5.1, 0]}>LOCAL INFERENCE · BENIGN / MALICIOUS</Label>}
+      <ClientEquipmentZone site={CLIENTS[1]} stage={stage} focusClient={focusClient} />
+      {showLabel && <Label position={[0, 4.25, 0]}>BANK CLIENT</Label>}
     </group>
   )
 }
 
-function Factory({ stage, selected, onSelect }: { stage: number; selected: FacilityId | null; onSelect: (id: FacilityId) => void }) {
+function Factory({ stage, selected, onSelect, focusClient, showLabel }: { stage: number; selected: FacilityId | null; onSelect: (id: FacilityId) => void; focusClient: ClientId; showLabel: boolean }) {
   return (
     <group position={CLIENT_POSITIONS.factory.toArray() as [number, number, number]}>
       <SelectableGroup active={selected === 'factory'} onClick={() => onSelect('factory')}>
@@ -584,9 +566,8 @@ function Factory({ stage, selected, onSelect }: { stage: number; selected: Facil
           </group>
         ))}
       </SelectableGroup>
-      <ClientEquipmentZone site={CLIENTS[2]} stage={stage} />
-      <Label position={[0, 4.4, 0]}>MANUFACTURING CLIENT</Label>
-      {stage === 6 && <Label position={[0, 5.2, 0]}>LOCAL INFERENCE · BENIGN / MALICIOUS</Label>}
+      <ClientEquipmentZone site={CLIENTS[2]} stage={stage} focusClient={focusClient} />
+      {showLabel && <Label position={[0, 4.4, 0]}>MANUFACTURING CLIENT</Label>}
     </group>
   )
 }
@@ -786,6 +767,8 @@ function NetworkPaths({ stage }: { stage: number }) {
 
 export default function CityCanvas(props: Props) {
   const controlsRef = useRef<OrbitControlsImpl>(null)
+  const focusClient = props.selected && props.selected !== 'cloud' ? props.selected : props.focusClient
+  const focusOnlyClient = props.guided && [1, 2, 3, 5, 6].includes(props.stage)
   return (
     <Canvas
       shadows
@@ -813,14 +796,32 @@ export default function CityCanvas(props: Props) {
       />
       <Ground />
       <StageHighlights stage={props.stage} />
-      <Hospital stage={props.stage} selected={props.selected} onSelect={props.onSelect} />
-      <Bank stage={props.stage} selected={props.selected} onSelect={props.onSelect} />
-      <Factory stage={props.stage} selected={props.selected} onSelect={props.onSelect} />
+      <Hospital
+        stage={props.stage}
+        selected={props.selected}
+        onSelect={props.onSelect}
+        focusClient={focusClient}
+        showLabel={!focusOnlyClient || focusClient === 'hospital'}
+      />
+      <Bank
+        stage={props.stage}
+        selected={props.selected}
+        onSelect={props.onSelect}
+        focusClient={focusClient}
+        showLabel={!focusOnlyClient || focusClient === 'bank'}
+      />
+      <Factory
+        stage={props.stage}
+        selected={props.selected}
+        onSelect={props.onSelect}
+        focusClient={focusClient}
+        showLabel={!focusOnlyClient || focusClient === 'factory'}
+      />
       <CloudDataCenter stage={props.stage} selected={props.selected} onSelect={props.onSelect} />
       <NetworkPaths stage={props.stage} />
       <AnimatedPackets stage={props.stage} running={props.running} speed={props.speed} />
       <Environment preset="city" environmentIntensity={0.32} />
-      <CameraController guided={props.guided} stage={props.stage} selected={props.selected} focusClient={props.focusClient} controlsRef={controlsRef} />
+      <CameraController guided={props.guided} stage={props.stage} selected={props.selected} focusClient={focusClient} controlsRef={controlsRef} />
       <OrbitControls
         ref={controlsRef}
         makeDefault
